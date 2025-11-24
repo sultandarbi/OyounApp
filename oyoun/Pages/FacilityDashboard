@@ -1,0 +1,72 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Hospital, Store, Calendar, Package, MessageSquare, Bell, DollarSign, Users, Plus, Edit, Trash2, X, Image as ImageIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export default function FacilityDashboard() {
+  const [user, setUser] = React.useState(null);
+  const [facility, setFacility] = React.useState(null);
+  const [showProductForm, setShowProductForm] = React.useState(false);
+  const [editingProduct, setEditingProduct] = React.useState(null);
+  const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+  const [productToDelete, setProductToDelete] = React.useState(null);
+  const [showAnnouncementForm, setShowAnnouncementForm] = React.useState(false);
+  const [productFormData, setProductFormData] = React.useState({
+    name: "",
+    brand: "",
+    price: "",
+    description: "",
+    type: "medical_glasses",
+    color: "",
+    material: "",
+    gender: "unisex",
+    in_stock: true,
+    quantity: "",
+    image_url: "",
+  });
+  const [announcementFormData, setAnnouncementFormData] = React.useState({
+    title: "",
+    description: "",
+    category: "health_tips",
+    image_url: "",
+  });
+  const [uploadingImage, setUploadingImage] = React.useState(false);
+  const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    base44.auth.me().then(async (u) => {
+      setUser(u);
+      if (u.user_type === 'clinic_owner') {
+        const clinics = await base44.entities.Clinic.filter({ owner_email: u.email });
+        setFacility(clinics[0]);
+      } else if (u.user_type === 'store_owner') {
+        const stores = await base44.entities.OpticalStore.filter({ owner_email: u.email });
+        setFacility(stores[0]);
+      }
+    }).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const facilityType = user?.user_type === 'clinic_owner' ? 'Clinic' : 'OpticalStore';
+
+  const { data: appointments = [] } = useQuery({
+ 

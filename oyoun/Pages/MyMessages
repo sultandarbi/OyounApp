@@ -1,0 +1,212 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { MessageSquare, Send, Mail, MailOpen, Reply, User, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { toast } from "sonner";
+
+export default function MyMessages() {
+  const [user, setUser] = React.useState(null);
+  const [selectedMessage, setSelectedMessage] = React.useState(null);
+  const [replyContent, setReplyContent] = React.useState("");
+  const [newMessageContent, setNewMessageContent] = React.useState("");
+  const [newMessageSubject, setNewMessageSubject] = React.useState("");
+  const [showNewMessage, setShowNewMessage] = React.useState(false);
+  const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    base44.auth.me().then(u => {
+      setUser(u);
+    }).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const { data: myMessages = [] } = useQuery({
+    queryKey: ['my-messages', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      const messages = await base44.entities.Message.list('-sent_date');
+      return messages.filter(m => 
+        m.recipient_emails?.includes(user.email) || m.sender_email === user.email
+      );
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  const markAsReadMutation = useMutation({
+    mutationFn: async (messageId) => {
+      await base44.entities.Message.update(messageId, { is_read: true });
+      return messageId;
+    },
+    onSuccess: (messageId) => {
+      queryClient.setQueryData(['my-messages', user?.email], (oldData) => {
+        if (!oldData) return oldData;
+        return oldData.map(msg => 
+          msg.id === messageId ? { ...msg, is_read: true } : msg
+        );
+      });
+      queryClient.invalidateQueries({ queryKey: ['unread-messages'] });
+    },
+  });
+
+  const deleteMessageMutation = useMutation({
+    mutationFn: (id) => base44.entities.Message.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-messages'] });
+      if (selectedMessage?.id) {
+        setSelectedMessage(null);
+      }
+      toast.success("تم حذف الرسالة");
+    },
+  });
+
+  const sendReplyMutation = useMutation({
+    mutationFn: async (data) => {
+      await base44.integrations.Core.SendEmail({
+        to: data.recipient_email,
+        subject: `Re: ${data.original_subject}`,
+        body: data.content,
+        from_name: user.full_name || user.email
+      });
+
+      return base44.entities.Message.create({
+        subject: `Re: ${data.original_subject}`,
+        content: data.content,
+        category: "reply",
+        sender_email: user.email,
+        sender_name: user.full_name || user.email,
+        recipient_emails: [data.recipient_email],
+        parent_message_id: data.parent_id,
+        sent_date: new Date().toISOString(),
+        status: "sent"
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-messages'] });
+      setReplyContent("");
+      toast.success("تم إرسال الرد بنجاح");
+    },
+    onError: (error) => {
+      toast.error("فشل إرسال الرد. حاول مرة أخرى");
+      console.error("Reply error:", error);
+    }
+  });
+
+  const sendNewMessageMutation = useMutation({
+    mutationFn: async (data) => {
+      const admins = await base44.entities.User.filter({ role: "admin" });
+      const adminEmails = admins.map(a => a.email);
+
+      if (adminEmails.length === 0) {
+        throw new Error("لا يوجد مدراء للإرسال إليهم");
+      }
+
+      const emailPromises = adminEmails.map(email => 
+        base44.integrations.Core.SendEmail({
+          to: email,
+          subject: data.subject,
+          body: data.content,
+          from_name: user.full_name || user.email
+        })
+      );
+
+      await Promise.all(emailPromises);
+
+      return base44.entities.Message.create({
+        subject: data.subject,
+        content: data.content,
+        category: "inquiry",
+        sender_email: user.email,
+        sender_name: user.full_name || user.email,
+        recipient_emails: adminEmails,
+        sent_date: new Date().toISOString(),
+        status: "sent"
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-messages'] });
+      setNewMessageContent("");
+      setNewMessageSubject("");
+      setShowNewMessage(false);
+      toast.success("تم إرسال الرسالة بنجاح");
+    },
+    onError: (error) => {
+      toast.error("فشل إرسال الرسالة. حاول مرة أخرى");
+      console.error("Send message error:", error);
+    }
+  });
+
+  const handleReply = () => {
+    if (!replyContent.trim()) {
+      toast.error("الرجاء كتابة محتوى الرد");
+      return;
+    }
+    
+    sendReplyMutation.mutate({
+      content: replyContent,
+      original_subject: selectedMessage.subject,
+      recipient_email: selectedMessage.sender_email,
+      parent_id: selectedMessage.id
+    });
+  };
+
+  const handleNewMessage = (e) => {
+    e.preventDefault();
+    if (!newMessageSubject.trim() || !newMessageContent.trim()) {
+      toast.error("الرجاء ملء جميع الحقول");
+      return;
+    }
+    
+    sendNewMessageMutation.mutate({
+      subject: newMessageSubject,
+      content: newMessageContent
+    });
+  };
+
+  const handleSelectMessage = (message) => {
+    setSelectedMessage(message);
+    setReplyContent("");
+    if (!message.is_read && message.recipient_emails?.includes(user?.email)) {
+      markAsReadMutation.mutate(message.id);
+    }
+  };
+
+  const categoryLabels = {
+    announcement: "إعلان",
+    welcome: "ترحيب",
+    notification: "إشعار",
+    inquiry: "استفسار",
+    reply: "رد"
+  };
+
+  const categoryColors = {
+    announcement: "bg-blue-100 text-blue-700",
+    welcome: "bg-green-100 text-green-700",
+    notification: "bg-amber-100 text-amber-700",
+    inquiry: "bg-purple-100 text-purple-700",
+    reply: "bg-gray-100 text-gray-700"
+  };
+
+  const unreadCount = myMessages.filter(m => !m.is_read && m.recipient_emails?.includes(user?.email)).length;
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center p-6">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 p-6 md:p-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-10">
+ 

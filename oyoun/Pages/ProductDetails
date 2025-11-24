@@ -1,0 +1,219 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Eye, Store, ShoppingCart, Phone, Check, AlertCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+export default function ProductDetails() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const productId = urlParams.get('id');
+  const [selectedImage, setSelectedImage] = React.useState(0);
+
+  const { data: product, isLoading } = useQuery({
+    queryKey: ['product', productId],
+    queryFn: async () => {
+      const products = await base44.entities.Product.filter({ id: productId });
+      return products[0];
+    },
+    enabled: !!productId,
+  });
+
+  const { data: store } = useQuery({
+    queryKey: ['product-store', product?.store_id],
+    queryFn: async () => {
+      if (!product?.store_id) return null;
+      const stores = await base44.entities.OpticalStore.filter({ id: product.store_id });
+      return stores[0];
+    },
+    enabled: !!product?.store_id,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-amber-600"></div>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50 flex items-center justify-center p-6">
+        <Card className="border-0 shadow-2xl max-w-md w-full">
+          <CardContent className="p-10 text-center">
+            <Eye className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-gray-900 mb-2">المنتج غير موجود</h3>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const allImages = [product.image_url, ...(product.images || [])].filter(Boolean);
+  const typeLabels = {
+    medical_glasses: 'نظارات طبية',
+    sunglasses: 'نظارات شمسية',
+    contact_lenses: 'عدسات لاصقة'
+  };
+
+  const genderLabels = {
+    men: 'رجالي',
+    women: 'نسائي',
+    unisex: 'للجنسين'
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6 md:p-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="grid lg:grid-cols-2 gap-10 mb-10">
+          {/* Images Section */}
+          <div className="space-y-4">
+            <Card className="border-0 shadow-2xl overflow-hidden">
+              <div className="relative h-[500px] bg-white flex items-center justify-center p-8">
+                {allImages.length > 0 ? (
+                  <img src={allImages[selectedImage]} alt={product.name} className="max-w-full max-h-full object-contain" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-100 to-orange-100 rounded-xl">
+                    <Eye className="w-32 h-32 text-amber-300" />
+                  </div>
+                )}
+              </div>
+            </Card>
+            
+            {allImages.length > 1 && (
+              <div className="grid grid-cols-4 gap-3">
+                {allImages.map((image, index) => (
+                  <button key={index} onClick={() => setSelectedImage(index)} className={`relative h-24 rounded-xl overflow-hidden border-2 transition-all ${selectedImage === index ? 'border-amber-500 scale-105' : 'border-gray-200 hover:border-amber-300'}`}>
+                    <img src={image} alt={`${product.name} ${index + 1}`} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Product Info */}
+          <div className="space-y-6">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 text-base px-4 py-1">
+                  {product.brand}
+                </Badge>
+                {product.featured && (
+                  <Badge className="bg-gradient-to-r from-amber-500 to-orange-600 text-white text-base px-4 py-1">
+                    ⭐ مميز
+                  </Badge>
+                )}
+              </div>
+              <h1 className="text-4xl font-bold text-gray-900 mb-4">{product.name}</h1>
+              <div className="flex items-baseline gap-3 mb-6">
+                <span className="text-5xl font-bold text-amber-600">{product.price}</span>
+                <span className="text-2xl text-gray-500">ر.س</span>
+              </div>
+            </div>
+
+            {/* Product Details */}
+            <Card className="border-0 shadow-lg">
+              <CardHeader>
+                <CardTitle className="text-xl">تفاصيل المنتج</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {product.description && (
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-2">الوصف</h3>
+                    <p className="text-gray-600 leading-relaxed">{product.description}</p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 pt-4 border-t">
+                  {product.type && (
+                    <div>
+                      <p className="text-sm text-gray-500 mb-1">النوع</p>
+                      <p className="font-semibold text-gray-900">{typeLabels[product.type] || product.type}</p>
+                    </div>
+                  )}
+                  {product.gender && (
+                    <div>
+                      <p className="text-sm text-gray-500 mb-1">الجنس</p>
+                      <p className="font-semibold text-gray-900">{genderLabels[product.gender] || product.gender}</p>
+                    </div>
+                  )}
+                  {product.color && (
+                    <div>
+                      <p className="text-sm text-gray-500 mb-1">اللون</p>
+                      <p className="font-semibold text-gray-900">{product.color}</p>
+                    </div>
+                  )}
+                  {product.material && (
+                    <div>
+                      <p className="text-sm text-gray-500 mb-1">المادة</p>
+                      <p className="font-semibold text-gray-900">{product.material}</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t">
+                  {product.in_stock !== false ? (
+                    <div className="flex items-center gap-2 text-green-600">
+                      <Check className="w-5 h-5" />
+                      <span className="font-semibold">متوفر في المخزون</span>
+                      {product.quantity && <span className="text-sm">({product.quantity} قطعة)</span>}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-red-600">
+                      <AlertCircle className="w-5 h-5" />
+                      <span className="font-semibold">غير متوفر حالياً</span>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Store Info */}
+            {store && (
+              <Card className="border-0 shadow-lg">
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <Store className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm text-gray-500 mb-1">متوفر في</p>
+                      <Link to={`${createPageUrl("StoreDetails")}?id=${store.id}`} className="text-xl font-bold text-gray-900 hover:text-purple-600">
+                        {store.name}
+                      </Link>
+                      <p className="text-sm text-gray-600 mt-1">{store.city || store.location}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Purchase Actions */}
+            <div className="space-y-3">
+              {store && (
+                <a href={`tel:${store.phone}`}>
+                  <Button size="lg" className="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 py-7 text-lg rounded-xl shadow-2xl">
+                    <Phone className="w-5 h-5 ml-2" />
+                    اتصل للشراء أو الاستفسار
+                  </Button>
+                </a>
+              )}
+              {product.store_id && (
+                <Link to={`${createPageUrl("StoreDetails")}?id=${product.store_id}`}>
+                  <Button size="lg" variant="outline" className="w-full py-7 text-lg rounded-xl border-2">
+                    <Store className="w-5 h-5 ml-2" />
+                    زيارة المحل
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

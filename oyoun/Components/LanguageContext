@@ -1,0 +1,296 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+
+const translations = {
+  ar: {
+    common: {
+      home: "الرئيسية",
+      clinics: "العيادات",
+      stores: "محلات النظارات",
+      products: "المنتجات",
+      appointments: "مواعيدي",
+      vision: "مقاسات نظري",
+      announcements: "الإعلانات",
+      profile: "ملفي الشخصي",
+      login: "تسجيل الدخول",
+      logout: "تسجيل الخروج",
+      register: "تسجيل",
+      viewAll: "عرض الكل",
+      currency: "ر.س",
+      save: "حفظ",
+      cancel: "إلغاء",
+      delete: "حذف",
+      edit: "تعديل",
+      add: "إضافة",
+      search: "بحث",
+      loading: "جاري التحميل...",
+      noResults: "لا توجد نتائج"
+    },
+    vision: {
+      title: "مقاسات نظري",
+      subtitle: "سجل وتابع قياسات نظرك",
+      addNew: "إضافة قياس جديد",
+      newMeasurement: "قياس جديد",
+      rightEye: "العين اليمنى",
+      leftEye: "العين اليسرى",
+      sph: "SPH (الكروي)",
+      cyl: "CYL (الأسطواني)",
+      axis: "AXIS (المحور)",
+      pd: "المسافة بين البؤبؤين (PD)",
+      date: "التاريخ",
+      notes: "ملاحظات",
+      noRecords: "لا توجد قياسات محفوظة",
+      startAdding: "ابدأ بإضافة أول قياس لنظرك",
+      saveMeasurement: "حفظ القياس"
+    },
+    appointments: {
+      title: "مواعيدي",
+      subtitle: "إدارة وحجز مواعيد الكشف",
+      bookNew: "حجز موعد جديد",
+      selectClinic: "اختر العيادة",
+      selectDate: "اختر التاريخ",
+      selectTime: "اختر الوقت",
+      phone: "رقم الهاتف",
+      status: "الحالة",
+      pending: "قيد الانتظار",
+      confirmed: "مؤكد",
+      completed: "مكتمل",
+      cancelled: "ملغي",
+      noAppointments: "لا توجد مواعيد",
+      startBooking: "ابدأ بحجز أول موعد",
+      bookAppointment: "حجز الموعد",
+      clinicName: "اسم العيادة",
+      yourName: "اسمك",
+      additionalNotes: "ملاحظات إضافية"
+    },
+    profile: {
+      title: "ملفي الشخصي",
+      subtitle: "إدارة معلوماتك الشخصية",
+      personalInfo: "المعلومات الشخصية",
+      fullName: "الاسم الكامل",
+      email: "البريد الإلكتروني",
+      phone: "رقم الهاتف",
+      city: "المدينة",
+      profilePicture: "الصورة الشخصية",
+      uploadImage: "رفع صورة",
+      changeImage: "تغيير الصورة",
+      purchaseHistory: "سجل المشتريات",
+      visionHistory: "سجل القياسات",
+      appointmentHistory: "سجل المواعيد",
+      updateProfile: "تحديث الملف الشخصي",
+      noPurchases: "لا توجد مشتريات سابقة",
+      noHistory: "لا يوجد سجل"
+    },
+    home: {
+      title: "صحة عينيك",
+      subtitle: "في مكان واحد",
+      description: "اكتشف أفضل العيادات، احجز مواعيدك، واحفظ مقاسات نظرك بكل سهولة",
+      exploreClinic: "استكشف العيادات",
+      bookAppointment: "احجز موعدك الآن",
+      ourServices: "خدماتنا",
+      servicesSubtitle: "كل ما تحتاجه للعناية بصحة عينيك",
+      featuredClinics: "عيادات مميزة",
+      featuredProducts: "منتجات مميزة",
+      latestNews: "آخر الأخبار",
+      partnersTitle: "هل أنت صاحب عيادة أو محل نظارات؟",
+      partnersDescription: "انضم إلى منصة عيون وتواصل مع آلاف العملاء",
+      registerClinic: "سجل عيادتك الآن",
+      registerStore: "سجل محلك الآن",
+      step1: "سجل حسابك",
+      step2: "انتظر الموافقة",
+      step3: "ابدأ العمل"
+    },
+    services: {
+      clinics: "العيادات والمستشفيات",
+      clinicsDesc: "أفضل العيادات المتخصصة في طب العيون",
+      stores: "محلات النظارات",
+      storesDesc: "محلات معتمدة لأفضل الماركات العالمية",
+      products: "النظارات والعدسات",
+      productsDesc: "تشكيلة واسعة من النظارات الطبية والشمسية",
+      appointments: "حجز المواعيد",
+      appointmentsDesc: "احجز موعدك لكشف النظر بسهولة",
+      vision: "مقاسات النظر",
+      visionDesc: "احفظ وتابع مقاسات نظرك",
+      news: "آخر الأخبار",
+      newsDesc: "تابع أحدث التقنيات والعمليات"
+    },
+    userTypes: {
+      customer: "عميل",
+      clinicOwner: "مالك عيادة",
+      storeOwner: "مالك محل",
+      admin: "مدير التطبيق"
+    },
+    partners: {
+      forPartners: "للشركاء",
+      registerFacility: "تسجيل عيادة / محل"
+    }
+  },
+  en: {
+    common: {
+      home: "Home",
+      clinics: "Clinics",
+      stores: "Optical Stores",
+      products: "Products",
+      appointments: "My Appointments",
+      vision: "My Vision",
+      announcements: "Announcements",
+      profile: "My Profile",
+      login: "Login",
+      logout: "Logout",
+      register: "Register",
+      viewAll: "View All",
+      currency: "SAR",
+      save: "Save",
+      cancel: "Cancel",
+      delete: "Delete",
+      edit: "Edit",
+      add: "Add",
+      search: "Search",
+      loading: "Loading...",
+      noResults: "No results"
+    },
+    vision: {
+      title: "My Vision",
+      subtitle: "Record and track your vision measurements",
+      addNew: "Add New Measurement",
+      newMeasurement: "New Measurement",
+      rightEye: "Right Eye",
+      leftEye: "Left Eye",
+      sph: "SPH (Sphere)",
+      cyl: "CYL (Cylinder)",
+      axis: "AXIS",
+      pd: "Pupillary Distance (PD)",
+      date: "Date",
+      notes: "Notes",
+      noRecords: "No saved measurements",
+      startAdding: "Start by adding your first vision measurement",
+      saveMeasurement: "Save Measurement"
+    },
+    appointments: {
+      title: "My Appointments",
+      subtitle: "Manage and book your eye checkup appointments",
+      bookNew: "Book New Appointment",
+      selectClinic: "Select Clinic",
+      selectDate: "Select Date",
+      selectTime: "Select Time",
+      phone: "Phone Number",
+      status: "Status",
+      pending: "Pending",
+      confirmed: "Confirmed",
+      completed: "Completed",
+      cancelled: "Cancelled",
+      noAppointments: "No appointments",
+      startBooking: "Start by booking your first appointment",
+      bookAppointment: "Book Appointment",
+      clinicName: "Clinic Name",
+      yourName: "Your Name",
+      additionalNotes: "Additional Notes"
+    },
+    profile: {
+      title: "My Profile",
+      subtitle: "Manage your personal information",
+      personalInfo: "Personal Information",
+      fullName: "Full Name",
+      email: "Email",
+      phone: "Phone Number",
+      city: "City",
+      profilePicture: "Profile Picture",
+      uploadImage: "Upload Image",
+      changeImage: "Change Image",
+      purchaseHistory: "Purchase History",
+      visionHistory: "Vision Records",
+      appointmentHistory: "Appointment History",
+      updateProfile: "Update Profile",
+      noPurchases: "No previous purchases",
+      noHistory: "No history"
+    },
+    home: {
+      title: "Your Eye Health",
+      subtitle: "All in One Place",
+      description: "Discover the best clinics, book appointments, and save your vision measurements easily",
+      exploreClinic: "Explore Clinics",
+      bookAppointment: "Book Your Appointment",
+      ourServices: "Our Services",
+      servicesSubtitle: "Everything you need for eye health care",
+      featuredClinics: "Featured Clinics",
+      featuredProducts: "Featured Products",
+      latestNews: "Latest News",
+      partnersTitle: "Are you a clinic or optical store owner?",
+      partnersDescription: "Join Oyoun platform and connect with thousands of customers",
+      registerClinic: "Register Your Clinic",
+      registerStore: "Register Your Store",
+      step1: "Register Your Account",
+      step2: "Wait for Approval",
+      step3: "Start Working"
+    },
+    services: {
+      clinics: "Clinics & Hospitals",
+      clinicsDesc: "Best specialized ophthalmology clinics",
+      stores: "Optical Stores",
+      storesDesc: "Certified stores for the best international brands",
+      products: "Glasses & Lenses",
+      productsDesc: "Wide selection of medical and sunglasses",
+      appointments: "Book Appointments",
+      appointmentsDesc: "Book your eye checkup appointment easily",
+      vision: "Vision Measurements",
+      visionDesc: "Save and track your vision measurements",
+      news: "Latest News",
+      newsDesc: "Follow the latest technologies and procedures"
+    },
+    userTypes: {
+      customer: "Customer",
+      clinicOwner: "Clinic Owner",
+      storeOwner: "Store Owner",
+      admin: "App Administrator"
+    },
+    partners: {
+      forPartners: "For Partners",
+      registerFacility: "Register Clinic / Store"
+    }
+  }
+};
+
+const LanguageContext = createContext();
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error('useLanguage must be used within LanguageProvider');
+  }
+  return context;
+}
+
+export function LanguageProvider({ children }) {
+  const [language, setLanguage] = useState(() => {
+    const savedLang = localStorage.getItem('app_language');
+    return savedLang || 'ar';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('app_language', language);
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const toggleLanguage = () => {
+    setLanguage(prev => prev === 'ar' ? 'en' : 'ar');
+  };
+
+  const t = (key) => {
+    const keys = key.split('.');
+    let value = translations[language];
+    
+    for (const k of keys) {
+      value = value?.[k];
+    }
+    
+    return value || key;
+  };
+
+  const isRTL = language === 'ar';
+
+  return (
+    <LanguageContext.Provider value={{ language, toggleLanguage, t, isRTL }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}

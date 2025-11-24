@@ -1,0 +1,72 @@
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Mail, Phone, MapPin, Send } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+export default function Contact() {
+  const [formData, setFormData] = React.useState({
+    name: "",
+    email: "",
+    phone: "",
+    subject: "",
+    message: ""
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (data) => {
+      await base44.integrations.Core.SendEmail({
+        to: "info@oyoun.sa",
+        subject: `رسالة تواصل: ${data.subject}`,
+        body: `من: ${data.name}\nالبريد: ${data.email}\nالهاتف: ${data.phone}\n\nالرسالة:\n${data.message}`,
+        from_name: data.name
+      });
+    },
+    onSuccess: () => {
+      toast.success("تم إرسال رسالتك بنجاح! سنتواصل معك قريباً");
+      setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
+    },
+    onError: () => {
+      toast.error("حدث خطأ في الإرسال. حاول مرة أخرى");
+    }
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    sendMessageMutation.mutate(formData);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-blue-50 p-6 md:p-10">
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-10">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-14 h-14 bg-gradient-to-br from-sky-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
+              <Mail className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">اتصل بنا</h1>
+              <p className="text-gray-600 mt-1">نحن هنا للإجابة على استفساراتك</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-6 mb-8">
+          <Card className="border-0 shadow-lg">
+            <CardContent className="p-6 text-center">
+              <div className="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <Phone className="w-6 h-6 text-sky-600" />
+              </div>
+              <h3 className="font-bold text-gray-900 mb-2">الهاتف</h3>
+              <p className="text-gray-600 text-sm">+966 50 000 0000</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 shadow-lg">
+            <CardContent className="p-6 text-center">
+ 

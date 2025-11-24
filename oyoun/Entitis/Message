@@ -1,0 +1,80 @@
+{
+  "name": "Message",
+  "type": "object",
+  "properties": {
+    "subject": {
+      "type": "string",
+      "description": "\u0645\u0648\u0636\u0648\u0639 \u0627\u0644\u0631\u0633\u0627\u0644\u0629"
+    },
+    "content": {
+      "type": "string",
+      "description": "\u0645\u062d\u062a\u0648\u0649 \u0627\u0644\u0631\u0633\u0627\u0644\u0629"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "announcement",
+        "welcome",
+        "notification",
+        "inquiry",
+        "reply"
+      ],
+      "default": "notification",
+      "description": "\u062a\u0635\u0646\u064a\u0641 \u0627\u0644\u0631\u0633\u0627\u0644\u0629"
+    },
+    "recipient_type": {
+      "type": "string",
+      "enum": [
+        "all",
+        "customers",
+        "clinic_owners",
+        "store_owners",
+        "specific"
+      ],
+      "description": "\u0646\u0648\u0639 \u0627\u0644\u0645\u0633\u062a\u0644\u0645\u064a\u0646"
+    },
+    "recipient_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "\u0625\u064a\u0645\u064a\u0644\u0627\u062a \u0645\u062d\u062f\u062f\u0629 \u0644\u0644\u0645\u0633\u062a\u0644\u0645\u064a\u0646"
+    },
+    "sender_email": {
+      "type": "string",
+      "description": "\u0627\u0644\u0645\u0631\u0633\u0644"
+    },
+    "sender_name": {
+      "type": "string",
+      "description": "\u0627\u0633\u0645 \u0627\u0644\u0645\u0631\u0633\u0644"
+    },
+    "parent_message_id": {
+      "type": "string",
+      "description": "\u0645\u0639\u0631\u0641 \u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u0623\u0635\u0644\u064a\u0629 (\u0644\u0644\u0631\u062f\u0648\u062f)"
+    },
+    "is_read": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u0645\u0642\u0631\u0648\u0621\u0629 \u0623\u0645 \u0644\u0627"
+    },
+    "sent_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0625\u0631\u0633\u0627\u0644"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "failed"
+      ],
+      "default": "sent",
+      "description": "\u062d\u0627\u0644\u0629 \u0627\u0644\u0625\u0631\u0633\u0627\u0644"
+    }
+  },
+  "required": [
+    "subject",
+    "content",
+    "sender_email"
+  ]
+}

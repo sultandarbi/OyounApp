@@ -1,0 +1,72 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MessageSquare, Send, Mail, MailOpen, User, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { createPageUrl } from "@/utils";
+
+export default function AdminMessagesHub() {
+  const [user, setUser] = React.useState(null);
+  const [selectedMessage, setSelectedMessage] = React.useState(null);
+  const [newMessageData, setNewMessageData] = React.useState({
+    subject: "",
+    content: "",
+    category: "notification",
+    recipient_type: "all",
+  });
+  const [selectedEmails, setSelectedEmails] = React.useState([]);
+  const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    base44.auth.me().then(u => {
+      if (u.role !== 'admin') {
+        window.location.href = createPageUrl("Home");
+      }
+      setUser(u);
+    }).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const { data: allMessages = [] } = useQuery({
+    queryKey: ['all-messages'],
+    queryFn: () => base44.entities.Message.list('-sent_date'),
+    initialData: [],
+  });
+
+  const { data: allUsers = [] } = useQuery({
+    queryKey: ['all-users'],
+    queryFn: () => base44.entities.User.list(),
+    initialData: [],
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (data) => {
+      let recipients = [];
+      
+      if (data.recipient_type === "all") {
+        recipients = allUsers.map(u => u.email);
+      } else if (data.recipient_type === "customers") {
+        recipients = allUsers.filter(u => u.user_type === "customer" || !u.user_type).map(u => u.email);
+      } else if (data.recipient_type === "clinic_owners") {
+        recipients = allUsers.filter(u => u.user_type === "clinic_owner").map(u => u.email);
+      } else if (data.recipient_type === "store_owners") {
+        recipients = allUsers.filter(u => u.user_type === "store_owner").map(u => u.email);
+      } else if (data.recipient_type === "specific") {
+        recipients = selectedEmails;
+      }
+
+      const emailPromises = recipients.map(email => 
+        base44.integrations.Core.SendEmail({
+          to: email,
+ 

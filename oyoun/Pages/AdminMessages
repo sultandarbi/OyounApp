@@ -1,0 +1,212 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MessageSquare, Send, ArrowLeft } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+export default function AdminMessages() {
+  const [user, setUser] = React.useState(null);
+  const [formData, setFormData] = React.useState({
+    subject: "",
+    content: "",
+    category: "notification",
+    recipient_type: "all",
+    recipient_emails: []
+  });
+  const [selectedEmails, setSelectedEmails] = React.useState([]);
+  const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    base44.auth.me().then(u => {
+      if (u.role !== 'admin') {
+        window.location.href = createPageUrl("Home");
+      }
+      setUser(u);
+    }).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const { data: allUsers = [] } = useQuery({
+    queryKey: ['all-users'],
+    queryFn: () => base44.entities.User.list(),
+    initialData: [],
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (data) => {
+      let recipients = [];
+      
+      if (data.recipient_type === "all") {
+        recipients = allUsers.map(u => u.email);
+      } else if (data.recipient_type === "customers") {
+        recipients = allUsers.filter(u => u.user_type === "customer" || !u.user_type).map(u => u.email);
+      } else if (data.recipient_type === "clinic_owners") {
+        recipients = allUsers.filter(u => u.user_type === "clinic_owner").map(u => u.email);
+      } else if (data.recipient_type === "store_owners") {
+        recipients = allUsers.filter(u => u.user_type === "store_owner").map(u => u.email);
+      } else if (data.recipient_type === "specific") {
+        recipients = selectedEmails;
+      }
+
+      // إرسال الرسائل عبر البريد الإلكتروني
+      const emailPromises = recipients.map(email => 
+        base44.integrations.Core.SendEmail({
+          to: email,
+          subject: data.subject,
+          body: data.content,
+          from_name: "منصة عيون - الإدارة"
+        })
+      );
+
+      await Promise.all(emailPromises);
+
+      // حفظ سجل الرسالة
+      return base44.entities.Message.create({
+        ...data,
+        recipient_emails: recipients,
+        sender_email: user.email,
+        sender_name: user.full_name,
+        sent_date: new Date().toISOString(),
+        status: "sent"
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['messages'] });
+      setFormData({
+        subject: "",
+        content: "",
+        category: "notification",
+        recipient_type: "all",
+        recipient_emails: []
+      });
+      setSelectedEmails([]);
+      alert("تم إرسال الرسائل بنجاح!");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    sendMessageMutation.mutate(formData);
+  };
+
+  const toggleEmail = (email) => {
+    setSelectedEmails(prev => 
+      prev.includes(email) 
+        ? prev.filter(e => e !== email)
+        : [...prev, email]
+    );
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center p-6">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 p-6 md:p-10">
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-10">
+          <div className="flex items-center gap-4 mb-4">
+            <Link to={createPageUrl("AdminDashboard")}>
+              <Button variant="ghost" size="icon">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl flex items-center justify-center shadow-lg">
+              <MessageSquare className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">إرسال رسائل</h1>
+              <p className="text-gray-600 mt-1">إرسال رسائل للمستخدمين عبر البريد الإلكتروني</p>
+            </div>
+          </div>
+        </div>
+
+        <Card className="border-0 shadow-2xl">
+          <CardHeader className="bg-gradient-to-br from-blue-500 to-cyan-600 text-white rounded-t-xl">
+            <CardTitle className="text-xl">رسالة جديدة</CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div>
+                <Label>تصنيف الرسالة</Label>
+                <Select value={formData.category} onValueChange={(value) => setFormData({...formData, category: value})} required>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="اختر التصنيف" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="announcement">إعلان</SelectItem>
+                    <SelectItem value="welcome">رسالة ترحيب</SelectItem>
+                    <SelectItem value="notification">إشعار</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label>المستلمون</Label>
+                <Select value={formData.recipient_type} onValueChange={(value) => setFormData({...formData, recipient_type: value})} required>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="اختر المستلمين" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">الكل ({allUsers.length} مستخدم)</SelectItem>
+                    <SelectItem value="customers">العملاء فقط ({allUsers.filter(u => u.user_type === "customer" || !u.user_type).length})</SelectItem>
+                    <SelectItem value="clinic_owners">أصحاب العيادات ({allUsers.filter(u => u.user_type === "clinic_owner").length})</SelectItem>
+                    <SelectItem value="store_owners">أصحاب المحلات ({allUsers.filter(u => u.user_type === "store_owner").length})</SelectItem>
+                    <SelectItem value="specific">اختيار محدد</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {formData.recipient_type === "specific" && (
+                <Card className="border-2 border-gray-200">
+                  <CardHeader>
+                    <CardTitle className="text-base">اختر المستخدمين</CardTitle>
+                  </CardHeader>
+                  <CardContent className="max-h-64 overflow-y-auto space-y-2">
+                    {allUsers.map((u) => (
+                      <div key={u.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg">
+                        <Checkbox checked={selectedEmails.includes(u.email)} onCheckedChange={() => toggleEmail(u.email)} />
+                        <div className="flex-1">
+                          <p className="font-semibold text-sm">{u.full_name}</p>
+                          <p className="text-xs text-gray-500">{u.email}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+
+              <div>
+                <Label>الموضوع</Label>
+                <Input value={formData.subject} onChange={(e) => setFormData({...formData, subject: e.target.value})} placeholder="موضوع الرسالة" className="rounded-xl" required />
+              </div>
+
+              <div>
+                <Label>المحتوى</Label>
+                <Textarea value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="اكتب محتوى الرسالة هنا..." className="rounded-xl min-h-[200px]" required />
+              </div>
+
+              <Button type="submit" disabled={sendMessageMutation.isPending} className="w-full bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700 rounded-xl py-6 text-lg">
+                <Send className="w-5 h-5 ml-2" />
+                {sendMessageMutation.isPending ? "جاري الإرسال..." : "إرسال الرسالة"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

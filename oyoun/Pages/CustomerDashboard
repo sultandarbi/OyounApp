@@ -1,0 +1,72 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { User, Calendar, Activity, ShoppingBag, MessageSquare, Edit } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+export default function CustomerDashboard() {
+  const [user, setUser] = React.useState(null);
+
+  React.useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const { data: appointments = [] } = useQuery({
+    queryKey: ['my-appointments', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      return await base44.entities.Appointment.filter({ user_email: user.email }, '-created_date', 5);
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  const { data: visionRecords = [] } = useQuery({
+    queryKey: ['my-vision', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      return await base44.entities.VisionRecord.filter({ owner_email: user.email }, '-date', 5);
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  const { data: unreadMessages = [] } = useQuery({
+    queryKey: ['unread-messages', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      const messages = await base44.entities.Message.list();
+      return messages.filter(m => !m.is_read && m.recipient_emails?.includes(user.email));
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-blue-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-sky-600"></div>
+      </div>
+    );
+  }
+
+  const stats = [
+    { title: "المواعيد", value: appointments.length, icon: Calendar, url: createPageUrl("MyAppointments"), color: "from-green-500 to-emerald-600" },
+    { title: "مقاسات النظر", value: visionRecords.length, icon: Activity, url: createPageUrl("MyVision"), color: "from-red-500 to-rose-600" },
+    { title: "الرسائل الجديدة", value: unreadMessages.length, icon: MessageSquare, url: createPageUrl("MyMessages"), color: "from-blue-500 to-cyan-600" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-blue-50 p-6 md:p-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-10">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">لوحة التحكم</h1>
+              <p className="text-gray-600 mt-1">مرحباً {user.full_name}</p>
+ 

@@ -1,0 +1,212 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Languages, Plus, Trash2, ArrowLeft, Save } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+export default function AdminTranslations() {
+  const [user, setUser] = React.useState(null);
+  const [newTranslation, setNewTranslation] = React.useState({
+    key: "",
+    language_code: "ar",
+    value: "",
+    category: "common"
+  });
+  const [editingId, setEditingId] = React.useState(null);
+  const [editValue, setEditValue] = React.useState("");
+  const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    base44.auth.me().then(u => {
+      if (u.role !== 'admin') {
+        window.location.href = createPageUrl("Home");
+      }
+      setUser(u);
+    }).catch(() => {
+      base44.auth.redirectToLogin(window.location.pathname);
+    });
+  }, []);
+
+  const { data: translations = [] } = useQuery({
+    queryKey: ['translations'],
+    queryFn: () => base44.entities.Translation.list(),
+    initialData: [],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.Translation.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['translations'] });
+      setNewTranslation({
+        key: "",
+        language_code: "ar",
+        value: "",
+        category: "common"
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, value }) => base44.entities.Translation.update(id, { value }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['translations'] });
+      setEditingId(null);
+      setEditValue("");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.Translation.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['translations'] });
+    },
+  });
+
+  const handleCreate = (e) => {
+    e.preventDefault();
+    createMutation.mutate(newTranslation);
+  };
+
+  const startEdit = (translation) => {
+    setEditingId(translation.id);
+    setEditValue(translation.value);
+  };
+
+  const saveEdit = (id) => {
+    updateMutation.mutate({ id, value: editValue });
+  };
+
+  const groupedTranslations = translations.reduce((acc, t) => {
+    if (!acc[t.language_code]) acc[t.language_code] = [];
+    acc[t.language_code].push(t);
+    return acc;
+  }, {});
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 flex items-center justify-center p-6">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-green-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 p-6 md:p-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-10">
+          <div className="flex items-center gap-4 mb-4">
+            <Link to={createPageUrl("AdminDashboard")}>
+              <Button variant="ghost" size="icon">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
+              <Languages className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">إدارة الترجمات</h1>
+              <p className="text-gray-600 mt-1">إضافة وتعديل الترجمات لجميع اللغات</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Add New Translation */}
+        <Card className="border-0 shadow-2xl mb-8">
+          <CardHeader className="bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-t-xl">
+            <CardTitle className="text-xl">إضافة ترجمة جديدة</CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            <form onSubmit={handleCreate} className="grid md:grid-cols-5 gap-4">
+              <div>
+                <Label>المفتاح</Label>
+                <Input value={newTranslation.key} onChange={(e) => setNewTranslation({...newTranslation, key: e.target.value})} placeholder="common.home" className="rounded-xl" required />
+              </div>
+              <div>
+                <Label>رمز اللغة</Label>
+                <Input value={newTranslation.language_code} onChange={(e) => setNewTranslation({...newTranslation, language_code: e.target.value})} placeholder="ar, en, fr" className="rounded-xl" required />
+              </div>
+              <div>
+                <Label>الفئة</Label>
+                <Input value={newTranslation.category} onChange={(e) => setNewTranslation({...newTranslation, category: e.target.value})} placeholder="common" className="rounded-xl" />
+              </div>
+              <div>
+                <Label>النص</Label>
+                <Input value={newTranslation.value} onChange={(e) => setNewTranslation({...newTranslation, value: e.target.value})} placeholder="الرئيسية" className="rounded-xl" required />
+              </div>
+              <div className="flex items-end">
+                <Button type="submit" className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 rounded-xl">
+                  <Plus className="w-4 h-4 ml-2" />
+                  إضافة
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Translations by Language */}
+        <Tabs defaultValue={Object.keys(groupedTranslations)[0] || "ar"} className="space-y-6">
+          <TabsList className="bg-white border border-gray-200 p-1 rounded-xl">
+            {Object.keys(groupedTranslations).map(lang => (
+              <TabsTrigger key={lang} value={lang} className="rounded-lg">
+                {lang.toUpperCase()} ({groupedTranslations[lang].length})
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          {Object.entries(groupedTranslations).map(([lang, items]) => (
+            <TabsContent key={lang} value={lang}>
+              <div className="grid gap-4">
+                {items.map((translation) => (
+                  <Card key={translation.id} className="border-0 shadow-lg">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-4">
+                        <div className="flex-1 grid md:grid-cols-3 gap-4">
+                          <div>
+                            <p className="text-xs text-gray-500 mb-1">المفتاح</p>
+                            <p className="font-mono text-sm text-gray-900">{translation.key}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-gray-500 mb-1">الفئة</p>
+                            <p className="text-sm text-gray-900">{translation.category}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-gray-500 mb-1">النص</p>
+                            {editingId === translation.id ? (
+                              <Input value={editValue} onChange={(e) => setEditValue(e.target.value)} className="rounded-lg" />
+                            ) : (
+                              <p className="text-sm font-semibold text-gray-900">{translation.value}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          {editingId === translation.id ? (
+                            <>
+                              <Button onClick={() => saveEdit(translation.id)} size="sm" className="bg-green-500 hover:bg-green-600">
+                                <Save className="w-4 h-4" />
+                              </Button>
+                              <Button onClick={() => setEditingId(null)} size="sm" variant="outline">
+                                إلغاء
+                              </Button>
+                            </>
+                          ) : (
+                            <Button onClick={() => startEdit(translation)} size="sm" variant="outline">
+                              تعديل
+                            </Button>
+                          )}
+                          <Button onClick={() => deleteMutation.mutate(translation.id)} size="sm" variant="destructive">
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </TabsContent>
+ 

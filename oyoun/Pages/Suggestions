@@ -1,0 +1,72 @@
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Lightbulb, Send } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+export default function Suggestions() {
+  const [formData, setFormData] = React.useState({
+    name: "",
+    email: "",
+    suggestion: ""
+  });
+
+  const sendSuggestionMutation = useMutation({
+    mutationFn: async (data) => {
+      await base44.integrations.Core.SendEmail({
+        to: "suggestions@oyoun.sa",
+        subject: "اقتراح جديد من المستخدم",
+        body: `من: ${data.name}\nالبريد: ${data.email}\n\nالاقتراح:\n${data.suggestion}`,
+        from_name: data.name
+      });
+    },
+    onSuccess: () => {
+      toast.success("شكراً لك! تم إرسال اقتراحك بنجاح");
+      setFormData({ name: "", email: "", suggestion: "" });
+    },
+    onError: () => {
+      toast.error("حدث خطأ في الإرسال. حاول مرة أخرى");
+    }
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    sendSuggestionMutation.mutate(formData);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6 md:p-10">
+      <div className="max-w-4xl mx-auto">
+        <div className="mb-10">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-lg">
+              <Lightbulb className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">الاقتراحات</h1>
+              <p className="text-gray-600 mt-1">ساعدنا في تحسين خدماتنا</p>
+            </div>
+          </div>
+        </div>
+
+        <Card className="border-0 shadow-xl mb-8">
+          <CardContent className="p-8">
+            <div className="text-center mb-8">
+              <Lightbulb className="w-16 h-16 text-amber-500 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">شاركنا أفكارك</h2>
+              <p className="text-gray-600">نقدر آراءك ومقترحاتك لتطوير منصة عيون</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-xl">
+          <CardHeader className="bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-t-xl">
+            <CardTitle className="text-xl">أرسل اقتراحك</CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+ 
